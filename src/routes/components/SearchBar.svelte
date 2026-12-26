@@ -18,7 +18,6 @@
   /* global google */
 
   import { onMount } from 'svelte';
-  import type { MdFilledTextField } from '@material/web/textfield/filled-text-field';
 
   export let location: google.maps.LatLng | undefined;
 
@@ -27,40 +26,57 @@
   export let initialValue = '';
   export let zoom = 19;
 
-  let textFieldElement: MdFilledTextField;
+  let container: HTMLDivElement;
+  let error = '';
 
-  onMount(async () => {
-    // https://lit.dev/docs/components/shadow-dom/
-    await textFieldElement.updateComplete;
-    const inputElement = textFieldElement.renderRoot.querySelector('input') as HTMLInputElement;
-    const autocomplete = new placesLibrary.Autocomplete(inputElement, {
-      fields: ['formatted_address', 'geometry', 'name'],
+  onMount(() => {
+    const autocomplete = new placesLibrary.PlaceAutocompleteElement({
+      placeholder: 'Search an address',
+      value: initialValue,
     });
-    autocomplete.addListener('place_changed', async () => {
-      const place = autocomplete.getPlace();
-      if (!place.geometry || !place.geometry.location) {
-        textFieldElement.value = '';
-        return;
-      }
-      if (place.geometry.viewport) {
-        // map.fitBounds(place.geometry.viewport);
-        map.setCenter(place.geometry.location);
-        map.setZoom(zoom);
-      } else {
-        map.setCenter(place.geometry.location);
-        map.setZoom(zoom);
-      }
+    autocomplete.style.width = '100%';
+    container.appendChild(autocomplete);
+    let selection = 0;
 
-      location = place.geometry.location;
-      if (place.name) {
-        textFieldElement.value = place.name;
-      } else if (place.formatted_address) {
-        textFieldElement.value = place.formatted_address;
+    const onSelect = async (event: Event) => {
+      const currentSelection = ++selection;
+      error = '';
+      try {
+        const place = (
+          event as google.maps.places.PlacePredictionSelectEvent
+        ).placePrediction.toPlace();
+        await place.fetchFields({ fields: ['location'] });
+        if (currentSelection !== selection) return;
+        if (!place.location) {
+          error = 'No location was found for this address. Try another suggestion.';
+          return;
+        }
+        map.setCenter(place.location);
+        map.setZoom(zoom);
+        location = place.location;
+      } catch {
+        if (currentSelection === selection) {
+          error = 'Unable to load this address. Check your API key and Places API (New) access.';
+        }
       }
-    });
+    };
+
+    const onError = () => {
+      error = 'Address search was denied. Check your API key and Places API (New) access.';
+    };
+    autocomplete.addEventListener('gmp-select', onSelect);
+    autocomplete.addEventListener('gmp-error', onError);
+
+    return () => {
+      selection++;
+      autocomplete.removeEventListener('gmp-select', onSelect);
+      autocomplete.removeEventListener('gmp-error', onError);
+      autocomplete.remove();
+    };
   });
 </script>
 
-<md-filled-text-field bind:this={textFieldElement} label="Search an address" value={initialValue}>
-  <md-icon slot="leadingicon">search</md-icon>
-</md-filled-text-field>
+<div bind:this={container} />
+{#if error}
+  <p role="alert">{error}</p>
+{/if}

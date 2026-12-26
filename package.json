@@ -27,7 +27,7 @@
     "@sveltejs/kit": "^2.5.4",
     "@sveltejs/vite-plugin-svelte": "^3.0.2",
     "@types/cookie": "^0.6.0",
-    "@types/google.maps": "^3.55.5",
+    "@types/google.maps": "^3.67.1",
     "@types/google.visualization": "^0.0.73",
     "@types/proj4": "^2.5.5",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
